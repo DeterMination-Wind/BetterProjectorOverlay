@@ -36,7 +36,6 @@ import mindustry.world.blocks.defense.OverdriveProjector;
 import mindustry.world.blocks.power.PowerGraph;
 
 import java.lang.reflect.Method;
-import java.util.Locale;
 
 import static mindustry.Vars.control;
 import static mindustry.Vars.net;
@@ -184,12 +183,6 @@ public class BetterProjectorOverlayFeature {
 
         Block block = control.input.block;
         if (!(block instanceof OverdriveProjector)) {
-            preview.reset();
-            resetPreviewCache();
-            return;
-        }
-
-        if (world == null || world.width() <= 0 || world.height() <= 0) {
             preview.reset();
             resetPreviewCache();
             return;
@@ -354,10 +347,11 @@ public class BetterProjectorOverlayFeature {
         sourceOverdrives.clear();
         targetProjectors.clear();
 
+        Team myTeam = player.team();
         for (int i = 0; i < Groups.build.size(); i++) {
             Building b = Groups.build.index(i);
             if (b == null || !b.isValid()) continue;
-            if (b.team != player.team()) continue;
+            if (b.team != myTeam) continue;
 
             if (isSourceOverdrive(b)) sourceOverdrives.add(b);
             if (isTargetProjector(b)) targetProjectors.add(b);
@@ -397,15 +391,7 @@ public class BetterProjectorOverlayFeature {
     private static boolean isGaobuStyleOverdrive(Block block) {
         if (!(block instanceof OverdriveProjector)) return false;
         if (block == Blocks.overdriveProjector || block == Blocks.overdriveDome) return false;
-
-        String name = block.name == null ? "" : block.name.toLowerCase(Locale.ROOT);
-        String localized = block.localizedName == null ? "" : block.localizedName.toLowerCase(Locale.ROOT);
-
-        if (name.contains("gaobu") || name.contains("gabu") || localized.contains("加布") || localized.contains("高布")) {
-            return true;
-        }
-
-        // Treat non-vanilla overdrive projectors as compatible sources.
+        // All non-vanilla overdrive projectors are treated as compatible sources.
         return true;
     }
 

@@ -3,7 +3,7 @@
   "displayName": "BetterProjectorOverlay",
   "author": "DeterMination",
   "repo": "Wind-DeterMination-backup/BetterProjectorOverlay",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "minGameVersion": 154,
   "description": "Predict overdrive placement impact on power balance, scan and mark conflicting projectors, and provide optional chat/map warnings. / 预判超速投影放置后的电网盈亏，扫描并标记冲突投影，支持聊天与地图提示。",
   "main": "betterprojectoroverlay.BetterProjectorOverlayMod",
