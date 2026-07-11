@@ -1,4 +1,10 @@
 # BetterProjectorOverlay
+<h1 align="center">
+  <a href="https://github.com/DeterMination-Wind/BetterProjectorOverlay/releases/latest"><img src="https://img.shields.io/github/v/release/DeterMination-Wind/BetterProjectorOverlay?display_name=release&label=Latest%20Release&color=green"></a>
+  <a href="https://github.com/DeterMination-Wind/BetterProjectorOverlay/releases"><img src="https://img.shields.io/github/downloads/DeterMination-Wind/BetterProjectorOverlay/total?label=Downloads&color=blue"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/DeterMination-Wind/BetterProjectorOverlay?label=License"></a>
+  <a href="https://github.com/DeterMination-Wind/BetterProjectorOverlay"><img src="https://img.shields.io/github/stars/DeterMination-Wind/BetterProjectorOverlay?style=flat&label=Star%20this%20mod!&color=yellow"></a>
+</h1>
 
 一个专注于 **超速投影冲突提示** 的 Mindustry 客户端模组。  
 This is a client-side Mindustry mod focused on **overdrive conflict detection**.
