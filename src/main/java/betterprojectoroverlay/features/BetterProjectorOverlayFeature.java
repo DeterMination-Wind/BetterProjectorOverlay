@@ -16,11 +16,13 @@ import arc.struct.IntSet;
 import arc.struct.Seq;
 import arc.util.Align;
 import arc.util.Interval;
-import arc.util.Log;
 import arc.util.Time;
 import arc.util.pooling.Pools;
+import betterprojectoroverlay.BetterProjectorOverlayMod;
 import betterprojectoroverlay.GithubUpdateCheck;
+import mdtxcompat.MarkerBridge;
 import mindustry.content.Blocks;
+import mindustry.core.World;
 import mindustry.game.EventType;
 import mindustry.gen.Building;
 import mindustry.gen.Call;
@@ -33,9 +35,12 @@ import mindustry.ui.Fonts;
 import mindustry.ui.dialogs.SettingsMenuDialog;
 import mindustry.world.Block;
 import mindustry.world.blocks.defense.OverdriveProjector;
+import mindustry.world.consumers.ConsumePower;
 import mindustry.world.blocks.power.PowerGraph;
 
 import java.lang.reflect.Method;
+import java.util.IdentityHashMap;
+import java.util.Locale;
 
 import static mindustry.Vars.control;
 import static mindustry.Vars.net;
@@ -61,6 +66,11 @@ public class BetterProjectorOverlayFeature {
 
     private static final float settingsRefreshTime = 0.5f;
     private static final float previewRefreshTicks = 8f;
+    private static final float minScanGapTicks = 60f;
+
+    private static final IdentityHashMap<Class<?>, Method> realRangeCache = new IdentityHashMap<>();
+
+    private static float lastScanAt = -1000f;
 
     private static boolean inited;
 
@@ -84,12 +94,16 @@ public class BetterProjectorOverlayFeature {
     private static final IntFloatMap graphCurrentBalance = new IntFloatMap();
     private static final IntFloatMap graphDelta = new IntFloatMap();
 
-    private static final MindustryXMarkers xMarkers = new MindustryXMarkers();
+    private static MarkerBridge xMarkers = MarkerBridge.UNSUPPORTED;
 
     private static boolean forceRescan = true;
     private static int lastPreviewTile = Integer.MIN_VALUE;
     private static Block lastPreviewBlock;
     private static float nextPreviewComputeAt;
+
+    public static void configureMarkers(MarkerBridge markers) {
+        xMarkers = markers == null ? MarkerBridge.UNSUPPORTED : markers;
+    }
 
     public static void init() {
         if (inited) return;
@@ -104,7 +118,6 @@ public class BetterProjectorOverlayFeature {
             Core.settings.defaults(keyPreviewTextScale, 125);
             Core.settings.defaults(keyPreviewTextAlpha, 100);
 
-            xMarkers.tryInit();
             refreshSettings();
             forceRescan = true;
         });
@@ -119,19 +132,32 @@ public class BetterProjectorOverlayFeature {
             resetPreviewCache();
         });
 
-        Events.on(EventType.BlockBuildEndEvent.class, e -> forceRescan = true);
-        Events.on(EventType.BlockDestroyEvent.class, e -> forceRescan = true);
-        Events.on(EventType.BuildRotateEvent.class, e -> forceRescan = true);
-        Events.on(EventType.BuildTeamChangeEvent.class, e -> forceRescan = true);
-        Events.on(EventType.ConfigEvent.class, e -> forceRescan = true);
+        Events.on(EventType.BlockBuildEndEvent.class, e -> {
+            if (e.tile != null && isOverdriveRelated(e.tile.build)) forceRescan = true;
+        });
+        Events.on(EventType.BlockDestroyEvent.class, e -> {
+            if (e.tile != null && isOverdriveRelated(e.tile.build)) forceRescan = true;
+        });
+        Events.on(EventType.BuildRotateEvent.class, e -> {
+            if (isOverdriveRelated(e.build)) forceRescan = true;
+        });
+        Events.on(EventType.BuildTeamChangeEvent.class, e -> {
+            if (isOverdriveRelated(e.build)) forceRescan = true;
+        });
+        Events.on(EventType.ConfigEvent.class, e -> {
+            if (isOverdriveRelated(e.tile)) forceRescan = true;
+        });
 
         Events.run(EventType.Trigger.update, () -> {
             if (interval.check(idSettings, settingsRefreshTime)) refreshSettings();
             updatePlacementPreview();
 
             if (!enabled || !markerEnabled) return;
-            if (forceRescan || interval.check(idScan, Math.max(1f, scanIntervalSeconds))) {
+            boolean intervalReady = interval.check(idScan, Math.max(1f, scanIntervalSeconds));
+            boolean debounceReady = Time.time - lastScanAt >= minScanGapTicks;
+            if ((forceRescan && debounceReady) || intervalReady) {
                 forceRescan = false;
+                lastScanAt = Time.time;
                 scanAndMarkConflicts();
             }
         });
@@ -147,8 +173,10 @@ public class BetterProjectorOverlayFeature {
         table.sliderPref(keyScanInterval, 8, 1, 30, 1, i -> i + "s");
         table.sliderPref(keyPreviewTextScale, 125, 60, 260, 5, i -> i + "%");
         table.sliderPref(keyPreviewTextAlpha, 100, 20, 100, 5, i -> i + "%");
-        table.checkPref(GithubUpdateCheck.enabledKey(), true);
-        table.checkPref(GithubUpdateCheck.showDialogKey(), true);
+        if (!BetterProjectorOverlayMod.bekBundled) {
+            table.checkPref(GithubUpdateCheck.enabledKey(), true);
+            table.checkPref(GithubUpdateCheck.showDialogKey(), true);
+        }
 
         refreshSettings();
     }
@@ -188,8 +216,17 @@ public class BetterProjectorOverlayFeature {
             return;
         }
 
-        int tx = Mathf.clamp((int) (Core.input.mouseWorldX() / tilesize), 0, world.width() - 1);
-        int ty = Mathf.clamp((int) (Core.input.mouseWorldY() / tilesize), 0, world.height() - 1);
+        if (world == null || world.width() <= 0 || world.height() <= 0) {
+            preview.reset();
+            resetPreviewCache();
+            return;
+        }
+
+        // Match InputHandler.tileX/tileY: placement coordinates are calculated from
+        // the block center, so an even-sized block's offset is removed before it is
+        // converted to a tile coordinate.
+        int tx = placementTile(Core.input.mouseWorldX(), block.offset, world.width());
+        int ty = placementTile(Core.input.mouseWorldY(), block.offset, world.height());
         int packed = tx + ty * world.width();
 
         if (packed == lastPreviewTile && block == lastPreviewBlock && Time.time < nextPreviewComputeAt) {
@@ -263,8 +300,10 @@ public class BetterProjectorOverlayFeature {
 
         if (world == null || world.width() <= 0 || world.height() <= 0) return preview;
 
-        float placeX = tx * tilesize + projector.offset;
-        float placeY = ty * tilesize + projector.offset;
+        // InputHandler uses the same anchor tile plus the block offset when drawing
+        // placement overlays. Keep the predicted range centered on that point.
+        float placeX = placementWorldCoordinate(tx, projector.offset);
+        float placeY = placementWorldCoordinate(ty, projector.offset);
         float range = Math.max(1f, projector.range);
         float boost = Math.max(1f, projector.speedBoost);
 
@@ -302,6 +341,9 @@ public class BetterProjectorOverlayFeature {
                 float predicted = current + delta;
                 preview.balance += predicted;
             });
+            // The candidate is not yet in a graph, so its static demand belongs to
+            // the aggregate exactly once whenever there is a graph to evaluate.
+            preview.balance -= staticPowerDemandPerSecond(projector);
         } else {
             preview.balance = 0f;
         }
@@ -321,6 +363,22 @@ public class BetterProjectorOverlayFeature {
         lastPreviewTile = Integer.MIN_VALUE;
         lastPreviewBlock = null;
         nextPreviewComputeAt = 0f;
+    }
+
+    static int placementTile(float cursorWorld, float offset, int worldSize) {
+        return Mathf.clamp(World.toTile(cursorWorld - offset), 0, worldSize - 1);
+    }
+
+    static float placementWorldCoordinate(int tile, float offset) {
+        return tile * tilesize + offset;
+    }
+
+    private static float staticPowerDemandPerSecond(OverdriveProjector projector) {
+        return staticPowerDemandPerSecond(projector == null ? null : projector.consPower);
+    }
+
+    static float staticPowerDemandPerSecond(ConsumePower consPower) {
+        return consPower == null ? 0f : consPower.usage * 60f;
     }
 
     private static float estimatePowerDeltaPerSecond(Building b, float newBoost) {
@@ -347,11 +405,10 @@ public class BetterProjectorOverlayFeature {
         sourceOverdrives.clear();
         targetProjectors.clear();
 
-        Team myTeam = player.team();
         for (int i = 0; i < Groups.build.size(); i++) {
             Building b = Groups.build.index(i);
             if (b == null || !b.isValid()) continue;
-            if (b.team != myTeam) continue;
+            if (b.team != player.team()) continue;
 
             if (isSourceOverdrive(b)) sourceOverdrives.add(b);
             if (isTargetProjector(b)) targetProjectors.add(b);
@@ -369,13 +426,19 @@ public class BetterProjectorOverlayFeature {
             int tileY = target.tileY();
 
             if (markedPositions.add(pos)) {
-                xMarkers.markNeedRemove(tileX, tileY);
+                String label = Core.bundle.get("bpo.mark.remove", "Need remove overdrive");
+                String text = "[scarlet]" + label + "[] (" + tileX + "," + tileY + ")";
+                xMarkers.mark(text, tileX, tileY);
             }
 
             if (announcedPositions.add(pos)) {
                 sendChatAlert(tileX, tileY);
             }
         }
+    }
+
+    private static boolean isOverdriveRelated(Building b) {
+        return b != null && b.block instanceof OverdriveProjector;
     }
 
     private static boolean isTargetProjector(Building b) {
@@ -391,7 +454,15 @@ public class BetterProjectorOverlayFeature {
     private static boolean isGaobuStyleOverdrive(Block block) {
         if (!(block instanceof OverdriveProjector)) return false;
         if (block == Blocks.overdriveProjector || block == Blocks.overdriveDome) return false;
-        // All non-vanilla overdrive projectors are treated as compatible sources.
+
+        String name = block.name == null ? "" : block.name.toLowerCase(Locale.ROOT);
+        String localized = block.localizedName == null ? "" : block.localizedName.toLowerCase(Locale.ROOT);
+
+        if (name.contains("gaobu") || name.contains("gabu") || localized.contains("加布") || localized.contains("高布")) {
+            return true;
+        }
+
+        // Treat non-vanilla overdrive projectors as compatible sources.
         return true;
     }
 
@@ -414,17 +485,39 @@ public class BetterProjectorOverlayFeature {
         return false;
     }
 
+    private static final Method NULL_METHOD;
+    static {
+        Method m = null;
+        try {
+            m = Object.class.getMethod("hashCode");
+        } catch (NoSuchMethodException ignored) {
+        }
+        NULL_METHOD = m;
+    }
+
     private static float realOverdriveRange(Building source) {
         if (source == null || source.block == null) return 0f;
         if (!(source.block instanceof OverdriveProjector)) return 0f;
 
-        try {
-            Method realRange = source.getClass().getMethod("realRange");
-            Object out = realRange.invoke(source);
-            if (out instanceof Number) {
-                return Math.max(0f, ((Number) out).floatValue());
+        Class<?> cls = source.getClass();
+        Method realRange = realRangeCache.get(cls);
+        if (realRange == null) {
+            try {
+                realRange = cls.getMethod("realRange");
+            } catch (Throwable ignored) {
+                realRange = NULL_METHOD;
             }
-        } catch (Throwable ignored) {
+            realRangeCache.put(cls, realRange);
+        }
+
+        if (realRange != NULL_METHOD) {
+            try {
+                Object out = realRange.invoke(source);
+                if (out instanceof Number) {
+                    return Math.max(0f, ((Number) out).floatValue());
+                }
+            } catch (Throwable ignored) {
+            }
         }
 
         if (source instanceof Ranged) {
@@ -470,37 +563,4 @@ public class BetterProjectorOverlayFeature {
         }
     }
 
-    /** Optional integration with MindustryX marker API. Uses reflection so missing MindustryX won't crash. */
-    private static class MindustryXMarkers {
-        private boolean initialized;
-        private boolean available;
-        private Method newMarkFromChat;
-
-        void tryInit() {
-            if (initialized) return;
-            initialized = true;
-
-            try {
-                Class<?> markerType = Class.forName("mindustryX.features.MarkerType");
-                newMarkFromChat = markerType.getMethod("newMarkFromChat", String.class, Vec2.class);
-                available = true;
-                Log.info("BPO: MindustryX marker API detected.");
-            } catch (Throwable ignored) {
-                available = false;
-            }
-        }
-
-        void markNeedRemove(int tileX, int tileY) {
-            if (!available || newMarkFromChat == null) return;
-
-            try {
-                String label = Core.bundle.get("bpo.mark.remove", "Need remove overdrive");
-                String text = "[scarlet]" + label + "[] (" + tileX + "," + tileY + ")";
-                newMarkFromChat.invoke(null, text, new Vec2(tileX, tileY));
-            } catch (Throwable t) {
-                available = false;
-                Log.err("BPO: MindustryX marker call failed; disabling integration.", t);
-            }
-        }
-    }
 }

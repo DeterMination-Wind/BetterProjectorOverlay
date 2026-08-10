@@ -1,5 +1,33 @@
 # Changelog
 
+## v1.4.0
+- 🧩 架构重构为 mdtxcompat 桥接 + 双入口：`main` 为无 MindustryX 兼容入口（地图标记降级为空实现），`mainX` 接入 MindustryX 地图标记，见 mod.json/mod.hjson 的 `mainX` 字段。
+- 🛡️ 新增 `LegacyMindustryXGuard`：检测到早于 2026.04.03 B439 的旧版 MindustryX 时拒绝加载并提示升级。
+- 📦 新增 `mod.hjson` 与 Gradle Wrapper（`gradlew`/`gradlew.bat`）。
+- ⚡ 冲突扫描节流（最小扫描间隔 60 tick）与 `realRange` 反射缓存，降低每帧开销。
+- 🏷️ 仓库元数据迁回 `DeterMination-Wind/BetterProjectorOverlay`，移除各处 Detail.md 模板残留文件。
+
+## v1.3.0
+- 本地过渡构建版本（无独立提交/tag 记录），其改动并入 v1.4.0。
+
+## v1.2.3
+- 🔧 修复更新检查时间戳 bug：仅在检查成功后才记录时间戳，避免失败/中断后仍被节流跳过。
+- ⚡ 小幅优化：扫描循环缓存队伍引用、去掉冗余世界尺寸检查、简化加布超速判定。
+
+## v1.2.2
+- 📦 构建改为单一合并产物：`BetterProjectorOverlay.jar` / `BetterProjectorOverlay.zip`（桌面 + 安卓合一），替代旧的桌面/安卓分离产物；`deploy` 任务与发布流水线同步更新。
+- 🗂️ mod.json 移至仓库根目录，新增 AGENTS.md。
+- 🔁 备份仓库元数据迁移至 `Wind-DeterMination-backup`。
+
+## v1.2.1
+- 🏷️ 版本号规范为不带 `v` 前缀。
+- 🤖 CI 改为关键词驱动自动发版（`release: vX.Y.Z` 提交触发）。
+
+## v1.2.0
+- 🔄 新增 GitHub 更新检查（`GithubUpdateCheck`）：启动时检测 GitHub 最新版，提供开关与弹窗/仅提示两种模式，可忽略指定版本。
+- ⚡ 放置预判按光标位置节流缓存（移动时每 8 tick 重算一次），降低开销。
+- 📝 模组描述改为中英双语。
+
 ## v1.1.0
 - 🎛️ 新增正负电提示文字可配置项：支持在设置中调节文字大小与文字透明度。
 - ✍️ 重写提示文字渲染链路并修复显示问题，确保超速范围上方文本稳定可见。
