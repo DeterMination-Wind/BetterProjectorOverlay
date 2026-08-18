@@ -1,50 +1,45 @@
 # BetterProjectorOverlay
-<h1 align="center">
-  <a href="https://github.com/DeterMination-Wind/BetterProjectorOverlay/releases/latest"><img src="https://img.shields.io/github/v/release/DeterMination-Wind/BetterProjectorOverlay?display_name=release&label=Latest%20Release&color=green"></a>
-  <a href="https://github.com/DeterMination-Wind/BetterProjectorOverlay/releases"><img src="https://img.shields.io/github/downloads/DeterMination-Wind/BetterProjectorOverlay/total?label=Downloads&color=blue"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/DeterMination-Wind/BetterProjectorOverlay?label=License"></a>
-  <a href="https://github.com/DeterMination-Wind/BetterProjectorOverlay"><img src="https://img.shields.io/github/stars/DeterMination-Wind/BetterProjectorOverlay?style=flat&label=Star%20this%20mod!&color=yellow"></a>
-</h1>
 
-一个专注于 **超速投影冲突提示** 的 Mindustry 客户端模组。  
-This is a client-side Mindustry mod focused on **overdrive conflict detection**.
+## 中文
 
-## 中文说明
+> 在放下超速投影前，就看清它会带来什么电力影响和冲突。
 
-### 功能
-- 手持 `超速投影` / `超速穹顶` 时，自动预判鼠标落点放置后电网会偏向正电还是负电。
-- 当 `超速投影` 落在 `超速穹顶`（以及加布/模组超速投影）范围内时，使用 MindustryX `MarkerType.newMarkFromChat` 在地图上打标。
-- 提供聊天栏通知开关：触发标记时发送 `<BPO><应拆除超速>(x,y)`，同坐标只播报一次。
-- 内置中英文本适配。
+BetterProjectorOverlay 是一个 Mindustry 客户端预判工具。它帮助你在放置超速投影或超速穹顶时提前发现电网压力和覆盖冲突，减少“放下之后才发现供电不够”或需要返工的情况。
 
-### 安装
-- 从 Releases 下载产物：
-  - `betterProjectorOverlay-<version>.zip`
-  - `betterProjectorOverlay-<version>.jar`
-  - `betterProjectorOverlay-<version>-android.jar`
-- 放入 Mindustry 的 `mods` 目录并重启。
+它只提供本地提示，不改变投影、穹顶或电网规则。模组适合大型工厂和多人服务器，服务器无需安装。
 
-### 开发构建
-```bash
-gradle deploy
-```
+### 兼容性与安装
+
+需要 Mindustry v154 或更高版本。下载 Release 中的 BetterProjectorOverlay.zip 或 BetterProjectorOverlay.jar，放入 Mindustry 的 mods 目录并重启游戏。
+
+原版客户端可以使用核心提示。地图标记功能需要 MindustryX 2026.04.03 B439 或更高版本；没有 MindustryX 时会自动降级。
+
+### 构建
+
+~~~powershell
+.\gradlew.bat deploy
+~~~
+
+需要 JDK 17；打包 Android 版本还需要本机 Android SDK。
 
 ## English
 
-### Features
-- While holding `Overdrive Projector` / `Overdrive Dome`, it predicts whether the hovered placement tends to make affected power grids positive or negative.
-- When an `Overdrive Projector` is inside an `Overdrive Dome` (and modded/gaobu-style overdrive source) range, it marks the projector on the map through MindustryX `MarkerType.newMarkFromChat`.
-- Adds a chat-toggle alert: `<BPO><Need remove overdrive>(x,y)` is sent once per coordinate.
-- Includes Chinese/English localization.
+> See the power impact and conflicts before placing an overdrive projector.
 
-### Install
-- Download one of these artifacts from Releases:
-  - `betterProjectorOverlay-<version>.zip`
-  - `betterProjectorOverlay-<version>.jar`
-  - `betterProjectorOverlay-<version>-android.jar`
-- Put it into your Mindustry `mods` folder and restart the game.
+BetterProjectorOverlay is a Mindustry client-side preview tool. It helps you notice power pressure and projector or dome overlap before placement, reducing the cases where a placement has to be undone after it destabilizes a grid.
+
+It only provides local guidance and does not change projector, dome, or power-network rules. It is useful in large factories and multiplayer servers without requiring a server installation.
+
+### Compatibility and install
+
+Mindustry v154 or newer is required. Download BetterProjectorOverlay.zip or BetterProjectorOverlay.jar from Releases, put it in Mindustry's mods directory, and restart the game.
+
+Core previews work on the vanilla client. Map-marker integration requires MindustryX 2026.04.03 B439 or newer; without it, the mod falls back automatically.
 
 ### Build
-```bash
-gradle deploy
-```
+
+~~~powershell
+.\gradlew.bat deploy
+~~~
+
+JDK 17 is required. Android packaging also requires a local Android SDK.
