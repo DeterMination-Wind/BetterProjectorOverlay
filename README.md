@@ -43,3 +43,7 @@ Core previews work on the vanilla client. Map-marker integration requires Mindus
 ~~~
 
 JDK 17 is required. Android packaging also requires a local Android SDK.
+
+## 文档
+
+开发与维护文档见 [docs/README.md](docs/README.md)：架构总览、开发指南、版本与发布、测试指南与术语表。
