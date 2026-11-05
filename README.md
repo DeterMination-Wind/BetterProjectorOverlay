@@ -1,5 +1,7 @@
 # BetterProjectorOverlay
 
+> [NOTE] 若有反馈，请发送反馈到bugsoc@qq.com / If you have any feedback, please send it to bugsoc@qq.com
+
 ## 中文
 
 > 在放下超速投影前，就看清它会带来什么电力影响和冲突。
